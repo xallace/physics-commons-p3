@@ -1,0 +1,1 @@
+{"valid": true, "stages": 17, "order": 4, "C_50digit": "11.256873640807410", "C_pinned": "11.256873", "C_eff_pinned": "0.662169", "min_ssp_margin_at_C": "-9.568e-52", "max_order_residual": "1.000e-50", "linear_upper_bound": "12.000000", "record_C": "11.256873", "record_cutoff": "11.256873", "milestone": "record_match", "score": 11.256873}

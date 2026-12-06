@@ -1,19 +1,35 @@
 #!/usr/bin/env python3
 """
-Reference checker for OpenRSI Physics Commons problem:
-  Optimal 17-stage, 4th-order explicit Strong Stability Preserving
-  Runge-Kutta method — SSPRK(17,4).
+Reference checker for the OpenRSI Physics Commons problem proposal
+  "Optimal SSP coefficient of 17-stage, fourth-order explicit Runge-Kutta methods (SSPRK(17,4))".
 
-Checks a submitted Butcher tableau (A, b) for:
-  1. Structural validity: s = 17, A strictly lower triangular, A >= 0, b >= 0.
-  2. Classical 4th-order Butcher conditions (8 rooted-tree equations)
-     evaluated in 50-digit decimal arithmetic (max residual <= TOL_ORDER).
-  3. 50-digit SSP coefficient (radius of absolute monotonicity)
-     C(A, b) = sup { r >= 0 : (I+rA)^{-1} 1 >= 0, A(I+rA)^{-1} >= 0,
-     b^T(I+rA)^{-1} >= 0, 1 - r b^T(I+rA)^{-1} 1 >= 0 }.
+Input: a JSON object {"A": 17x17 nested list, "b": list of 17}, entries as JSON numbers or strings
+(decimal strings such as "0.0833" or rationals such as "1/12"). Abscissae are c = A 1.
+
+The checker
+  1. validates the structure: s = 17, A strictly lower triangular, A >= 0, b >= 0 (entrywise);
+  2. evaluates the 8 classical order conditions for order 4 (rooted trees up to order 4) in
+     50-digit Decimal arithmetic and requires max |residual| <= TOL_ORDER = 1e-12;
+  3. computes the SSP coefficient (radius of absolute monotonicity, Kraaijevanger 1991)
+        C(A, b) = sup { r >= 0 : (I + rA)^{-1} 1 >= 0,  A (I + rA)^{-1} >= 0,
+                                 b^T (I + rA)^{-1} >= 0,  1 - r b^T (I + rA)^{-1} 1 >= 0 }
+     by 90-step bisection on [0, 12] in 50-digit Decimal arithmetic, accepting an r when every
+     condition is >= -TOL_SSP (TOL_SSP = 1e-30);
+  4. reports the pinned numerical score C_pinned = C rounded DOWN (ROUND_FLOOR) to 6 decimals.
+
+C_pinned is a pinned numerical score of the submitted decimal coefficients under these tolerances.
+It is not an exact (rational) certificate: an entry with |order residual| <= 1e-12 is accepted, and
+admissibility is tested with the tolerance TOL_SSP. Upper bounds and optimality proofs are not
+checked by this program.
+
+The bisection interval ends at 12 = R_{17,4}, the optimal threshold factor of degree-17 polynomials
+of order 4. Every 17-stage method of order 4 has C <= R_{17,4} (the stability function of such a
+method is a polynomial of degree <= 17 that approximates exp(z) to order 4); the value 12 is proved
+in the repository (tests/test_check.py, TestLinearBound: exact rational certificate).
 
 Usage:
   python3 -I check.py /path/to/submission.json
+The verdict is the last line of the output (one JSON object).
 """
 
 from __future__ import annotations
@@ -29,15 +45,16 @@ from typing import Any
 
 STAGES = 17
 ORDER = 4
-LINEAR_UPPER_BOUND = Decimal("12")
+LINEAR_UPPER_BOUND = Decimal("12")  # R_{17,4}, proved exactly in tests/test_check.py (TestLinearBound)
 TOL_ORDER = Decimal("1e-12")
 TOL_SSP = Decimal("1e-30")
 PREC = 50
 SCORE_DECIMALS = 6
 
-# TODO: Pin both identically to the verified 6-decimal baseline C_pinned
-RECORD_C = Decimal("0.000000")
-RECORD_CUTOFF = Decimal("0.000000")
+# Current record (pinned score of submission/example_submission.json); same value in README.md,
+# record_verdict.json and the issue text. A submission sets a new record if C_pinned > RECORD_CUTOFF.
+RECORD_C = Decimal("11.256873")
+RECORD_CUTOFF = Decimal("11.256873")
 
 
 def _to_decimal(val: Any, name: str) -> Decimal:
@@ -196,6 +213,18 @@ def _compute_ssp_coeff(
     return lo, _ssp_min_margin(A, b, lo)
 
 
+def _pin(A: list[list[Decimal]], b: list[Decimal], r_cert: Decimal) -> Decimal:
+    """Round r_cert down to SCORE_DECIMALS. The bisection value lies at most 12 * 2^-90 below the
+    supremum; if the next grid point up is itself admissible (C exactly on the grid, e.g. C = 6),
+    it is the correct floor and is returned instead."""
+    quant = Decimal(10) ** (-SCORE_DECIMALS)
+    c_pinned = r_cert.quantize(quant, rounding=decimal.ROUND_FLOOR)
+    nxt = c_pinned + quant
+    if nxt <= LINEAR_UPPER_BOUND and _ssp_min_margin(A, b, nxt) >= -TOL_SSP:
+        c_pinned = nxt
+    return c_pinned
+
+
 def check_submission(path: Path) -> dict[str, Any]:
     with decimal.localcontext() as ctx:
         ctx.prec = PREC
@@ -210,24 +239,33 @@ def check_submission(path: Path) -> dict[str, Any]:
                 "score": 0.0,
             }
 
-        res = _butcher_residuals(A, b)
-        max_order_res = max(abs(v) for v in res.values())
-        if max_order_res > TOL_ORDER:
+        try:
+            res = _butcher_residuals(A, b)
+            max_order_res = max(abs(v) for v in res.values())
+            if max_order_res > TOL_ORDER:
+                return {
+                    "valid": False,
+                    "reason": (
+                        f"4th-order Butcher residual {float(max_order_res):.3e} "
+                        f"exceeds tolerance {float(TOL_ORDER):.1e}"
+                    ),
+                    "max_order_residual": float(max_order_res),
+                    "milestone": "invalid",
+                    "score": 0.0,
+                }
+
+            r_cert, margin_cert = _compute_ssp_coeff(A, b, tol_ssp=TOL_SSP)
+            c_pinned = _pin(A, b, r_cert)
+        except (ArithmeticError, ValueError) as exc:
             return {
                 "valid": False,
-                "reason": (
-                    f"4th-order Butcher residual {float(max_order_res):.3e} "
-                    f"exceeds tolerance {float(TOL_ORDER):.1e}"
-                ),
-                "max_order_residual": float(max_order_res),
+                "reason": f"arithmetic error: {exc!r}",
                 "milestone": "invalid",
                 "score": 0.0,
             }
 
-        r_cert, margin_cert = _compute_ssp_coeff(A, b, tol_ssp=TOL_SSP)
         quant = Decimal(10) ** (-SCORE_DECIMALS)
-        c_pinned = r_cert.quantize(quant, rounding=decimal.ROUND_FLOOR)
-        c_eff = (r_cert / Decimal(STAGES)).quantize(quant, rounding=decimal.ROUND_FLOOR)
+        c_eff = (c_pinned / Decimal(STAGES)).quantize(quant, rounding=decimal.ROUND_FLOOR)
 
         if c_pinned > RECORD_CUTOFF:
             milestone = "record_improvement"
@@ -240,13 +278,14 @@ def check_submission(path: Path) -> dict[str, Any]:
             "valid": True,
             "stages": STAGES,
             "order": ORDER,
-            "C_certified_50digit": f"{r_cert:.15f}",
+            "C_50digit": f"{r_cert:.15f}",
             "C_pinned": f"{c_pinned:.{SCORE_DECIMALS}f}",
             "C_eff_pinned": f"{c_eff:.{SCORE_DECIMALS}f}",
             "min_ssp_margin_at_C": f"{float(margin_cert):.3e}",
             "max_order_residual": f"{float(max_order_res):.3e}",
-            "linear_upper_bound": "12.000000",
+            "linear_upper_bound": f"{LINEAR_UPPER_BOUND:.{SCORE_DECIMALS}f}",
             "record_C": f"{RECORD_C:.{SCORE_DECIMALS}f}",
+            "record_cutoff": f"{RECORD_CUTOFF:.{SCORE_DECIMALS}f}",
             "milestone": milestone,
             "score": float(c_pinned),
         }
