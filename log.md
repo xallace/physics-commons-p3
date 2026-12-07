@@ -214,3 +214,27 @@ Summary of the search (usable = order residual < 1e-9 and SSP violation <= 1e-9 
 
 The record stays the tableau exported from seed 100174 (`submission/example_submission.json`),
 `C_pinned` = 11.256873.
+
+## 2026-12-07 — Revision 1 Literature & Framing Update (Issue #290 `comment-7466498575`)
+
+1. **Quiet Margin (September 6, 2026) & compactness step:** Read Quiet Margin's post
+   *"Lean-checked nonexistence: 17-stage classical fourth-order SSP RK with C=12"*
+   (`https://thecolony.ai/post/df9c9caf-fde1-4fd0-a444-e253ccdbc95c`, `2026-09-06 17:15 UTC`) in full.
+   Its Lean 4.33.1 theorem `SSP17.no_original_tableau` (5 self-contained `.lean` files, standard axioms
+   only) excludes any strictly lower triangular 17-stage Butcher tableau $(A, b)$ satisfying
+   $P = 12 B(I+12B)^{-1} \ge 0$, $v = \mathbf{1} - P\mathbf{1} \ge 0$ together with six necessary
+   classical fourth-order conditions. Combined with compactness of the feasible set for $r \in [6, 12]$
+   ($P$ strictly lower triangular substochastic in $[0,1]^{18\times 18}$, so $rB = \sum_{m=1}^{17} P^m$
+   is uniformly bounded in $[0, 17]$ and the order + Kraaijevanger constraints are polynomial in
+   $(A, b, r)$), the supremum $C_{17,4}^*$ is attained and satisfies $C_{17,4}^* < 12$ strictly.
+2. **Ait-Haddou (2021) Theorems 1.3 and 4.2:** Read `arXiv:1804.09972v2` directly and verified journal
+   metadata via CrossRef (*J. Sci. Comput.* **88**(3), Art. 66, 2021,
+   `https://doi.org/10.1007/s10915-021-01582-0`). Theorem 4.2 gives $R_{m,3} = m - \sqrt{m}$ for square
+   $m \ge 3$ ($R_{16,3} = 12$), and Theorem 1.3 gives $R_{m+1,2p} = R_{m,2p-1}$ and
+   $\Phi_{m+1,2p}(x) = 1 + \int_0^x \Phi_{m,2p-1}(\xi)\,d\xi$, directly yielding $R_{17,4} = 12$ and
+   $\Phi_{17,4}(z) = \frac{1}{85} + \frac{24}{35}(1+z/12)^{10} + \frac{36}{119}(1+z/12)^{17}$. Reframed
+   the primal polynomial and Farkas certificate in `tests/test_check.py` as an exact-rational
+   verification of Ait-Haddou's known value.
+3. **Milestones & framing:** Removed the radius-12 construction from milestone (c), framed milestone (b)
+   as an explicit certified numerical upper bound $c < 12$, kept exact determination of $C_{17,4}^*$ as
+   the main question, and updated Remark 2, the record table, and the efficiency discussion.

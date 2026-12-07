@@ -169,7 +169,9 @@ class TestKnownMethods(unittest.TestCase):
 
 
 class TestLinearBound(unittest.TestCase):
-    """Exact proof that R_{17,4} = 12, the end of the bisection interval in check.py."""
+    """Exact-rational verification of the known linear threshold value R_{17,4} = 12
+    (Ait-Haddou 2021, arXiv:1804.09972v2, Theorems 1.3 and 4.2), the end of the
+    bisection interval in check.py."""
 
     @staticmethod
     def falling(j, k):

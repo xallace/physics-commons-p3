@@ -22,10 +22,12 @@ It is not an exact (rational) certificate: an entry with |order residual| <= 1e-
 admissibility is tested with the tolerance TOL_SSP. Upper bounds and optimality proofs are not
 checked by this program.
 
-The bisection interval ends at 12 = R_{17,4}, the optimal threshold factor of degree-17 polynomials
-of order 4. Every 17-stage method of order 4 has C <= R_{17,4} (the stability function of such a
-method is a polynomial of degree <= 17 that approximates exp(z) to order 4); the value 12 is proved
-in the repository (tests/test_check.py, TestLinearBound: exact rational certificate).
+The bisection interval ends at 12 = R_{17,4}, the known optimal threshold factor of degree-17
+polynomials of order 4 (Ait-Haddou 2021, arXiv:1804.09972v2, Theorems 1.3 and 4.2: R_{17,4} =
+R_{16,3} = 16 - sqrt(16) = 12). Every 17-stage method of order 4 has C <= R_{17,4} (and strictly
+C*_{17,4} < 12 by Quiet Margin's Sept 6, 2026 Lean 4 theorem SSP17.no_original_tableau together with
+compactness); tests/test_check.py (TestLinearBound) gives an independent exact-rational verification
+of the linear threshold value R_{17,4} = 12 via its primal polynomial and Farkas certificate.
 
 Usage:
   python3 -I check.py /path/to/submission.json
@@ -45,7 +47,7 @@ from typing import Any
 
 STAGES = 17
 ORDER = 4
-LINEAR_UPPER_BOUND = Decimal("12")  # R_{17,4}, proved exactly in tests/test_check.py (TestLinearBound)
+LINEAR_UPPER_BOUND = Decimal("12")  # R_{17,4} (Ait-Haddou Thms 1.3 & 4.2; verified in tests/test_check.py)
 TOL_ORDER = Decimal("1e-12")
 TOL_SSP = Decimal("1e-30")
 PREC = 50
